@@ -86,6 +86,11 @@ path_label() {
         *us.zoom.xos*|*zoom.us*)                     echo "Zoom";;
         *discord*)                                    echo "Discord";;
         *"Google/Chrome"*|*"Google Chrome"*)         echo "Google Chrome";;
+        *"Microsoft Edge"*)                          echo "Microsoft Edge";;
+        *"BraveSoftware/Brave-Browser"*)             echo "Brave";;
+        *"Vivaldi"*)                                  echo "Vivaldi";;
+        *".gradle/wrapper/dists"*)                    echo "Gradle Wrapper Distributions";;
+        *com.apple.ATS*)                              echo "Font Registry Cache";;
         *Google/GoogleUpdater*)                      echo "Google Software Update";;
         *com.apple.Safari*)                          echo "Safari";;
         *HTTPStorages*)                               echo "Safari/WebKit HTTP Storage";;
@@ -201,6 +206,49 @@ safe_remove_path() {
         MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
         ui_cleaned "$label" "$size_h" "$p"
         mcu_oplog "removed" "$p" "$size_h"
+    fi
+}
+
+# ── Core: truncate a live file in place ───────────────────────────────────────
+# For logs actively held open by a running daemon (install.log, wifi.log, ...):
+# rm unlinks the inode but the daemon keeps writing to it until it next closes
+# the fd (often not until reboot), so the space isn't actually freed. Truncating
+# in place frees it immediately and some daemons expect the path to keep existing.
+# Usage: safe_truncate_file <path> [label_override]
+safe_truncate_file() {
+    local p="$1"
+    local label="${2:-$(path_label "$p")}"
+
+    [[ -f "$p" ]] || return 0
+    is_whitelisted "$p" && { ui_skipped "$label" "whitelisted"; return 0; }
+
+    local size_kb size_h
+    size_kb=$(path_size_kb "$p"); size_kb=${size_kb:-0}
+    size_h=$(path_size_h   "$p"); size_h=${size_h:-0B}
+
+    if [[ -n "${SCAN_COLLECT_FILE:-}" ]]; then
+        printf "%s\t%s\t%s\t%s\t%s\t%s\ttruncate\n" \
+            "${CURRENT_CATEGORY:-General}" "$label" "$(basename "$p")" "$size_h" "$size_kb" "$p" >> "$SCAN_COLLECT_FILE"
+        MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
+        MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
+        return 0
+    fi
+
+    if [[ "${DRY_RUN:-false}" == "true" ]]; then
+        ui_dry "$label" "$size_h" "$p"
+        MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
+        MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
+        return 0
+    fi
+
+    if sudo truncate -s 0 "$p" 2>/dev/null; then
+        MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
+        MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
+        ui_cleaned "$label" "$size_h" "$p"
+        mcu_oplog "truncated" "$p" "$size_h"
+    else
+        ui_skipped "$label" "truncate failed — check sudo access"
+        MCU_ITEMS_SKIPPED=$(( MCU_ITEMS_SKIPPED + 1 ))
     fi
 }
 

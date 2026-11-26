@@ -44,6 +44,10 @@ into one report table: Path | Size | Tier | What it is.
 | `~/Library/Caches/*` (per subfolder, sorted by size) | General app/system caches |
 | `~/Library/Caches/net.whatsapp.WhatsApp/org.sparkle-project.Sparkle` | WhatsApp's downloaded auto-updater packages |
 | `~/Library/Caches/Google/Chrome` | Chrome browser cache |
+| `~/Library/Caches/Microsoft Edge`, `~/Library/Caches/BraveSoftware/Brave-Browser`, `~/Library/Caches/Vivaldi` | Same Chromium-family browser cache as Chrome, just a different app |
+| `~/Library/Application Support/{Microsoft Edge,BraveSoftware/Brave-Browser,Vivaldi}/*/GPUCache`, `.../Service Worker/{ScriptCache,CacheStorage}` (Default and every `Profile *`) | Per-profile GPU/Service Worker caches for Edge/Brave/Vivaldi, mirroring the Chrome entries below |
+| `~/.gradle/wrapper/dists` | Old Gradle distribution zips, one per version a project pinned to — separate from `~/.gradle/caches` |
+| `~/Library/Caches/com.apple.ATS` | Font registry cache |
 | `~/Library/Caches/GeoServices`, `~/Library/Caches/com.apple.helpd` | Apple system caches |
 | `~/.npm` | npm package cache (`npm cache clean --force` to clear) |
 | `~/Library/Application Support/Claude/vm_bundles/` | Claude Code's internal runtime cache — regenerates what it needs, can grow silently to several GB |
@@ -53,6 +57,7 @@ into one report table: Path | Size | Tier | What it is.
 | `~/Library/Application Support/Google/Chrome/Profile */optimization_guide_hint_cache_store` and `Default/optimization_guide_hint_cache_store` | Chrome per-profile hint cache tied to the on-device model |
 | `~/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/FileProviderLogs` | OneDrive file-provider debug logs only (not synced file data) |
 | `~/Library/Logs/*` | User-level app/system logs |
+| `~/Library/Containers/*/Data/Library/Logs` | Per-app sandboxed container logs — isolated from `~/Library/Logs`, so they're easy to miss; check each non-empty one |
 | `~/.zsh_sessions/*` | Terminal session-restore state files |
 | `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Logs` | WhatsApp app's own debug logs (not chat data) |
 | `find ~/Library/Photos -iname "Syndication.photoslibrary"` | Photos widget/syndication cache used by other apps to show photos — regenerates |
@@ -87,6 +92,9 @@ into one report table: Path | Size | Tier | What it is.
 | `defaults read com.google.drivefs CacheMaxSizeBytes` then `defaults write com.google.drivefs CacheMaxSizeBytes -int 10737418240` (10GB cap, adjust as desired) plus checking `~/Library/CloudStorage/GoogleDrive-*` size | Google Drive for Desktop materializes cloud-only files locally with no cap by default | Requires Google Drive app restart; caps future growth, doesn't shrink existing files instantly |
 | `~/.claude/projects/**/*.jsonl` — list with `find ~/.claude/projects -name "*.jsonl" -exec du -h {} \; \| sort -rh \| head -20` | Saved Claude Code conversation transcripts, one JSONL per session, 8-12MB+ for heavy sessions | Deleting a session file permanently removes that conversation's history/resumability — list candidates, let the user pick which to delete rather than deleting all |
 | Extension version cleanup — for each extension ID dir under `~/Library/Application Support/Google/Chrome/Default/Extensions`, list version subfolders with `ls`, keep only the highest version number, list the rest for the user before deleting | Chrome keeps old version folders after an extension auto-updates instead of removing them | An old version folder can still be the one actively loaded if Chrome hasn't restarted since updating, or if the extension was rolled back — quit Chrome first and confirm the kept version matches what's enabled in `chrome://extensions` before deleting siblings |
+| `/private/var/log/{install.log,wifi.log,system.log}` — `sudo truncate -s 0 <path>`, never `rm` | Root-owned live logs actively held open by syslogd/launchd | Requires sudo; `rm` would unlink the inode but the daemon keeps writing to it until it next closes the fd (often not until reboot), so truncate-in-place is the only way to actually free the space now |
+| `~/Library/Application Support/Claude/claude-code/<version>/` | Claude Desktop's own bundled, versioned Claude Code CLI runtime — redownloads on next launch, same as the already-SAFE `vm_bundles` | It's an active binary while Claude Desktop is open — confirm Claude isn't running (`pgrep -x Claude`) before deleting, not just a cache with no live reader |
+| `~/Library/Application Support/cloud-code/cloudcode_cli` | Google Cloud Code CLI's bundled binary — redownloads on next use | Same caveat — confirm no Cloud Code process is running before deleting |
 
 ### HIGH RISK — list contents, do not delete without item-by-item confirmation
 

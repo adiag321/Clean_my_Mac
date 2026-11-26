@@ -16,6 +16,21 @@ clean_ai_ide_apps() {
         "$HOME/Library/Application Support/Claude/DawnWebGPUCache" \
     ; do safe_clean_dir "$p"; done
 
+    # Claude Desktop's own versioned, redownloadable Claude Code CLI runtime —
+    # skip while Claude is open since it's an active binary, not just a cache.
+    if pgrep -xq "Claude" 2>/dev/null; then
+        ui_warn "Claude Desktop is running — bundled Claude Code CLI runtime skipped"
+    else
+        safe_clean_dir "$HOME/Library/Application Support/Claude/claude-code" "Claude Desktop's bundled Claude Code CLI runtime"
+    fi
+
+    # Google Cloud Code CLI's bundled binary — same redownload-on-demand treatment.
+    if pgrep -fiq "cloudcode" 2>/dev/null; then
+        ui_warn "Cloud Code CLI appears to be running — skipped"
+    else
+        safe_clean_dir "$HOME/Library/Application Support/cloud-code/cloudcode_cli" "Google Cloud Code CLI bundle"
+    fi
+
     # VS Code
     for p in \
         "$HOME/Library/Application Support/Code/Cache/Cache_Data" \

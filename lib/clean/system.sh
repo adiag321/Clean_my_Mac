@@ -15,6 +15,15 @@ clean_system_logs() {
         safe_remove_path "$p" "System Log Archive"
     done
     shopt -u nullglob
+
+    # Live top-level logs (actively held open by syslogd/launchd) — truncate in
+    # place rather than rm, so space is freed immediately and the daemon doesn't
+    # hit a missing path on its next write.
+    ui_section "Live System Log Files (sudo)"
+    local f
+    for f in install.log wifi.log system.log fsck_apfs.log fsck_hfs.log fsck_apfs_error.log shutdown_monitor.log keybagd.log.0; do
+        safe_truncate_file "/private/var/log/$f" "System log: ${f}"
+    done
 }
 
 # System diagnostic traces (tens of MB per file)

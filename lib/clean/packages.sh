@@ -58,6 +58,7 @@ clean_package_managers() {
 
     # ── JVM / Android ─────────────────────────────────────────────────────────
     safe_clean_dir "$HOME/.gradle/caches"              "Gradle"
+    safe_clean_dir "$HOME/.gradle/wrapper/dists"        "Gradle wrapper distributions"
     safe_clean_dir "$HOME/.m2/repository"              "Maven"
     safe_clean_dir "$HOME/.cache/coursier"             "Coursier (Scala/sbt)"
     safe_clean_dir "$HOME/.ivy2/cache"                 "Ivy (Scala)"

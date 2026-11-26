@@ -23,7 +23,7 @@ clean_apple_services() {
     safe_clean_dir "$HOME/Library/Caches/com.apple.helpd"        "Help Viewer"
     safe_clean_dir "$HOME/Library/Caches/CloudKit"               "iCloud/CloudKit"
     safe_clean_dir "$HOME/Library/Caches/com.apple.finder"       "Finder"
-    safe_clean_dir "$HOME/Library/HTTPStorages"                   "Safari/WebKit HTTP Storage"
+    safe_clean_dir "$HOME/Library/Caches/com.apple.ATS"          "Font Registry Cache"
 
     # Container-sandboxed Apple services
     safe_clean_dir "$HOME/Library/Containers/com.apple.wallpaper.agent/Data/Library/Caches"
@@ -47,6 +47,23 @@ clean_apple_services() {
     while IFS= read -r -d '' p; do
         safe_remove_path "$p" "Photos Syndication Widget"
     done < <(find "$HOME/Library/Photos" -maxdepth 4 -iname "Syndication.photoslibrary" -print0 2>/dev/null)
+}
+
+clean_container_logs() {
+    ui_section "Sandboxed App Container Logs"
+
+    # Each sandboxed app gets its own ~/Library/Containers/<bundle-id>/Data/Library/Logs,
+    # isolated from ~/Library/Logs, so the blanket wipe in clean_user_essentials never
+    # reaches these. Most are empty; only touch the ones with real content.
+    local d found=0
+    for d in "$HOME/Library/Containers"/*/Data/Library/Logs; do
+        [[ -d "$d" ]] || continue
+        if find "$d" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
+            safe_clean_dir "$d"
+            found=1
+        fi
+    done
+    [[ $found -eq 0 ]] && ui_skipped "Sandboxed app container logs" "none found"
 }
 
 clean_trash() {

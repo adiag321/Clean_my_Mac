@@ -2,6 +2,26 @@
 # lib/clean/browsers.sh — Chrome (all profiles), Safari, Firefox, Arc, Opera cleanup.
 # Source this file; do not execute directly.
 
+# Shared cache layout for Chromium-family browsers (Default profile + every
+# Profile N, since each one gets its own GPUCache/Service Worker/Cache dirs).
+_clean_chromium_profile_caches() {
+    local app_support="$1"
+    local p
+    for p in \
+        "$app_support/Default/GPUCache" \
+        "$app_support/Default/Cache/Cache_Data" \
+        "$app_support/Default/Service Worker/ScriptCache" \
+        "$app_support/Default/Service Worker/CacheStorage" \
+    ; do safe_clean_dir "$p"; done
+
+    shopt -s nullglob
+    for p in "$app_support"/*/GPUCache; do safe_clean_dir "$p"; done
+    for p in "$app_support"/*/Cache/Cache_Data; do safe_clean_dir "$p"; done
+    for p in "$app_support"/*/"Service Worker"/ScriptCache; do safe_clean_dir "$p"; done
+    for p in "$app_support"/*/"Service Worker"/CacheStorage; do safe_clean_dir "$p"; done
+    shopt -u nullglob
+}
+
 clean_browsers() {
     ui_section "Browsers"
 
@@ -73,4 +93,16 @@ clean_browsers() {
 
     # ── Opera ─────────────────────────────────────────────────────────────────
     safe_clean_dir "$HOME/Library/Application Support/com.operasoftware.Opera/Cache/Cache_Data" "Opera cache"
+
+    # ── Microsoft Edge (Chromium) ────────────────────────────────────────────
+    safe_clean_dir "$HOME/Library/Caches/Microsoft Edge" "Edge browser cache"
+    _clean_chromium_profile_caches "$HOME/Library/Application Support/Microsoft Edge"
+
+    # ── Brave (Chromium) ──────────────────────────────────────────────────────
+    safe_clean_dir "$HOME/Library/Caches/BraveSoftware/Brave-Browser" "Brave browser cache"
+    _clean_chromium_profile_caches "$HOME/Library/Application Support/BraveSoftware/Brave-Browser"
+
+    # ── Vivaldi (Chromium) ────────────────────────────────────────────────────
+    safe_clean_dir "$HOME/Library/Caches/Vivaldi" "Vivaldi browser cache"
+    _clean_chromium_profile_caches "$HOME/Library/Application Support/Vivaldi"
 }

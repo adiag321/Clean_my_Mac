@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/platform-macOS%2012%2B-blue?style=flat-square&logo=apple" alt="macOS" />
   <img src="https://img.shields.io/badge/shell-bash%203.2%2B-green?style=flat-square&logo=gnubash" alt="Bash" />
   <img src="https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square&logo=python" alt="Python" />
-  <img src="https://img.shields.io/badge/tests-43%2F43%20passing-brightgreen?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-49%2F49%20passing-brightgreen?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/license-MIT-purple?style=flat-square" alt="License" />
 </p>
 
@@ -25,7 +25,8 @@ MacCleanUp combines deep cleanup of system/app/browser/dev-tool caches with an i
 - **Interactive disk explorer** — navigate your file tree in the terminal, surfacing large files above a configurable threshold.
 - **Universal binary slimmer** — strip unused Intel `x86_64` slices on Apple Silicon via `lipo` to reclaim gigabytes.
 - **Smart app uninstaller** — discovers bundle IDs, finds leftovers across `~/Library`, keeps personal data by default (`--with-data` to remove it too), and lists installed apps as JSON (`--list`).
-- **Deep package-manager + dev-tool cleanup** — npm, pnpm (real store, not just the legacy cache dir), pip, cargo, gradle, maven, Homebrew, CocoaPods, Carthage, JetBrains IDE caches, Xcode DerivedData/Previews, Steam, Docker, and more.
+- **Deep package-manager + dev-tool cleanup** — npm, pnpm (real store, not just the legacy cache dir), pip, cargo, gradle (caches + wrapper distributions), maven, Homebrew, CocoaPods, Carthage, JetBrains IDE caches, Xcode DerivedData/Previews, Steam, Docker, and more.
+- **Full browser coverage** — Chrome, Safari, Firefox, Arc, Opera, Edge, Brave, and Vivaldi — per-profile GPU/Service Worker/disk caches across every Chromium-family browser, not just Chrome.
 - **Touch ID for sudo** — toggle Touch ID authentication for Terminal `sudo` commands.
 - **Zero third-party dependencies** — native macOS bash and Python standard library only.
 
@@ -223,6 +224,7 @@ purge:
 - Deleting a whitelist entry that exists but can't be read **halts the run** rather than proceeding unprotected.
 - `uninstall` keeps personal data (Application Support, Containers) by default — pass `--with-data` to also remove it.
 - `clean`/`purge`/`installer` delete permanently; `uninstall`/`analyze`/`slim` route to Trash.
+- Live system logs still held open by a daemon (`install.log`, `wifi.log`, `system.log`, under `--system`) are truncated in place, never `rm`'d — the daemon keeps a path to write to and the space is freed immediately instead of waiting for the next reboot.
 - Every operation is logged to `~/Library/Logs/maccleanup/operations.log` (`maccleanup history` to review, `MCU_NO_OPLOG=1` to disable).
 
 ---
@@ -233,7 +235,7 @@ purge:
 bash tests/test_maccleanup.sh
 ```
 
-Runs 43 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), and uninstall's JSON listing.
+Runs 49 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), uninstall's JSON listing, log cleanup coverage (sandboxed container logs, `--system` live log truncation), and the Edge/Brave/Vivaldi and bundled-CLI-runtime cleanup locations.
 
 ---
 

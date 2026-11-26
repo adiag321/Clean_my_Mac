@@ -212,6 +212,49 @@ for section in "JetBrains IDEs" "Steam"; do
     fi
 done
 
+# Test 13: Log cleanup coverage (container logs + sudo-gated live system logs)
+echo ""
+echo "[Test Group 13] Log Cleanup Coverage"
+if echo "$clean_out" | grep -q "Sandboxed App Container Logs"; then
+    pass "maccleanup clean --dry-run includes Sandboxed App Container Logs section"
+else
+    fail "maccleanup clean --dry-run" "Missing Sandboxed App Container Logs section"
+fi
+
+system_out=$(echo | "$BIN" clean --dry-run --system 2>&1 || echo "")
+if echo "$system_out" | grep -q "Live System Log Files"; then
+    pass "maccleanup clean --dry-run --system includes Live System Log Files section"
+else
+    fail "maccleanup clean --dry-run --system" "Missing Live System Log Files section"
+fi
+
+if echo "$system_out" | grep -q "install.log"; then
+    pass "maccleanup clean --dry-run --system lists install.log for truncation"
+else
+    fail "maccleanup clean --dry-run --system" "install.log not listed"
+fi
+
+# Test 14: New browser/runtime locations added to clean
+echo ""
+echo "[Test Group 14] New Cleanup Locations"
+if echo "$clean_out" | grep -qi "Edge browser cache"; then
+    pass "maccleanup clean --dry-run includes Microsoft Edge cache"
+else
+    fail "maccleanup clean --dry-run" "Missing Microsoft Edge cache entry"
+fi
+
+if echo "$clean_out" | grep -q "Claude Code CLI runtime"; then
+    pass "maccleanup clean --dry-run includes Claude Desktop's bundled CLI runtime"
+else
+    fail "maccleanup clean --dry-run" "Missing Claude Code CLI runtime entry"
+fi
+
+if echo "$clean_out" | grep -q "Cloud Code CLI bundle"; then
+    pass "maccleanup clean --dry-run includes Google Cloud Code CLI bundle"
+else
+    fail "maccleanup clean --dry-run" "Missing Cloud Code CLI bundle entry"
+fi
+
 echo ""
 echo "=========================================================="
 echo " Test Summary: ${TESTS_PASSED}/${TESTS_RUN} passed"

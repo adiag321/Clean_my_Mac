@@ -98,6 +98,7 @@ scan_all_candidates() {
 
     clean_user_essentials
     clean_apple_services
+    clean_container_logs
     clean_ai_ide_apps
     clean_productivity_apps
     clean_microsoft_office
@@ -174,6 +175,10 @@ run_clean() {
                     rm -rf -- "$target_path" 2>/dev/null || true
                     ui_cleaned "$label" "$size_h" "$target_path"
                     mcu_oplog "removed" "$target_path" "$size_h"
+                elif [[ "$mode" == "truncate" ]]; then
+                    sudo truncate -s 0 "$target_path" 2>/dev/null || true
+                    ui_cleaned "$label" "$size_h" "$target_path"
+                    mcu_oplog "truncated" "$target_path" "$size_h"
                 else
                     find "$target_path" -mindepth 1 -not -path "*/maccleanup" -not -path "*/maccleanup/*" -exec rm -rf -- {} + 2>/dev/null || true
                     ui_cleaned "$label" "$size_h" "$target_path"
