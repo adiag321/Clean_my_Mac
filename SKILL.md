@@ -79,11 +79,6 @@ into one report table: Path | Size | Tier | What it is.
 | `~/Library/Application Support/Notion/Partitions/notion/Service Worker/CacheStorage` | Notion Service Worker cache |
 | `~/Library/Application Support/Notion/Partitions/notion/Service Worker/ScriptCache` | Notion Service Worker script bytecode cache |
 | `~/Library/Application Support/Notion/Partitions/notion/Code Cache` | Notion V8 JS code cache |
-| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media` | Local WhatsApp message/media store | May contain media (photos/videos/voice notes) not re-downloadable if since deleted on the sending device or expired (view-once/status) |
-| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/statusDB` | WhatsApp Status (stories) cache/DB | Local-only status content may not be recoverable once cleared |
-| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/stickers` | Custom/downloaded sticker packs | Re-downloadable in most cases, but custom-made stickers may not be |
-| `~/Music` | User's Music library (Music.app media, GarageBand projects, etc.) | Personal media/original recordings — not a cache, not guaranteed to exist elsewhere; list contents, never batch-delete |
-| `~/Movies` | User's Movies library (iMovie projects, screen recordings, home videos, etc.) | Personal media — not a cache, not guaranteed to exist elsewhere; list contents, never batch-delete |
 
 ### CAUTION
 
@@ -98,7 +93,17 @@ into one report table: Path | Size | Tier | What it is.
 
 ### HIGH RISK — list contents, do not delete without item-by-item confirmation
 
-
+| Path | What it is | Why it's risky |
+|---|---|---|
+| `~/Library/Application Support/MobileSync/Backup/*` | iOS/iPadOS device backups made by Finder/`libimobiledevice` | Often 5-100+ GB per device and easy to forget about, but it's the only local copy of that device's data if it isn't also in iCloud — `ls` each backup's `Info.plist` (device name/date) and confirm which ones are superseded before deleting any |
+| `~/Library/Messages/Attachments` | Local cache of iMessage/SMS media (photos, videos, voice memos) | Not guaranteed to exist anywhere else — the sender's copy may be gone, and view-once/expired content can't be re-fetched |
+| `~/Library/Mail` | Local Mail.app message store (Envelope Index, downloaded messages/attachments) | For IMAP accounts this re-syncs from the server, but any local-only mailbox (On My Mac, or an account since removed) has no other copy — list account folders, don't blanket-delete |
+| `~/Pictures/Photos Library.photoslibrary` (or wherever the user's Photos library lives) | The user's actual Photos library — originals, edits, metadata | Never a cleanup target; report its size for context only, never list it as reclaimable |
+| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media` | Local WhatsApp message/media store | May contain media (photos/videos/voice notes) not re-downloadable if since deleted on the sending device or expired (view-once/status) |
+| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/statusDB` | WhatsApp Status (stories) cache/DB | Local-only status content may not be recoverable once cleared |
+| `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/stickers` | Custom/downloaded sticker packs | Re-downloadable in most cases, but custom-made stickers may not be |
+| `~/Music` | User's Music library (Music.app media, GarageBand projects, etc.) | Personal media/original recordings — not a cache, not guaranteed to exist elsewhere |
+| `~/Movies` | User's Movies library (iMovie projects, screen recordings, home videos, etc.) | Personal media — not a cache, not guaranteed to exist elsewhere |
 
 ## Report Format
 

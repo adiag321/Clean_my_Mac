@@ -55,14 +55,19 @@ clean_container_logs() {
     # Each sandboxed app gets its own ~/Library/Containers/<bundle-id>/Data/Library/Logs,
     # isolated from ~/Library/Logs, so the blanket wipe in clean_user_essentials never
     # reaches these. Most are empty; only touch the ones with real content.
+    #
+    # A machine with years of extensions/XPC services can have thousands of
+    # container dirs — spawning a `find`/`du` subprocess per directory makes this
+    # dominated by fork/exec overhead, not actual I/O (~7s for ~5000 containers
+    # measured on one dev machine). One `find -not -empty` walk over the whole
+    # tree avoids that: it's a single process regardless of container count.
     local d found=0
-    for d in "$HOME/Library/Containers"/*/Data/Library/Logs; do
-        [[ -d "$d" ]] || continue
-        if find "$d" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
-            safe_clean_dir "$d"
-            found=1
-        fi
-    done
+    while IFS= read -r -d '' d; do
+        safe_clean_dir "$d"
+        found=1
+    done < <(find "$HOME/Library/Containers" -mindepth 4 -maxdepth 4 -type d \
+        -path "*/Data/Library/Logs" -not -empty -print0 2>/dev/null)
+
     [[ $found -eq 0 ]] && ui_skipped "Sandboxed app container logs" "none found"
 }
 
