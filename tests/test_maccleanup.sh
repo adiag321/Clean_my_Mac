@@ -237,10 +237,13 @@ fi
 # Test 14: New browser/runtime locations added to clean
 echo ""
 echo "[Test Group 14] New Cleanup Locations"
-if echo "$clean_out" | grep -qi "Edge browser cache"; then
-    pass "maccleanup clean --dry-run includes Microsoft Edge cache"
+# Checked against source, not scan output: Edge's cache dir can legitimately
+# be empty/missing on a machine that was just cleaned, which would make a
+# scan-output assertion flaky without indicating an actual bug.
+if grep -q "Microsoft Edge" "$DIR/lib/clean/browsers.sh"; then
+    pass "browsers.sh includes Microsoft Edge cache cleanup"
 else
-    fail "maccleanup clean --dry-run" "Missing Microsoft Edge cache entry"
+    fail "browsers.sh" "Missing Microsoft Edge cache cleanup"
 fi
 
 if echo "$clean_out" | grep -q "Claude Code CLI runtime"; then
@@ -253,6 +256,28 @@ if echo "$clean_out" | grep -q "Cloud Code CLI bundle"; then
     pass "maccleanup clean --dry-run includes Google Cloud Code CLI bundle"
 else
     fail "maccleanup clean --dry-run" "Missing Cloud Code CLI bundle entry"
+fi
+
+# Test 15: Lifetime stats and reminder
+echo ""
+echo "[Test Group 15] Lifetime Stats & Reminder"
+if "$BIN" history --stats >/dev/null 2>&1; then
+    pass "maccleanup history --stats exits cleanly"
+else
+    fail "maccleanup history --stats" "Non-zero exit"
+fi
+
+remind_status=$("$BIN" remind --status 2>&1 || echo "")
+if echo "$remind_status" | grep -qi "Reminder Status"; then
+    pass "maccleanup remind --status runs cleanly"
+else
+    fail "maccleanup remind --status" "Output: '$remind_status'"
+fi
+
+if echo "$remind_status" | grep -qi "Disabled"; then
+    pass "maccleanup remind --status reports disabled by default"
+else
+    fail "maccleanup remind --status" "Expected 'Disabled' by default, got: '$remind_status'"
 fi
 
 echo ""

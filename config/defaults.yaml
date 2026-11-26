@@ -102,3 +102,7 @@ slim:
 uninstall:
   trash_route: true
   include_personal_data: false
+
+remind:
+  # Off by default — enable with: maccleanup remind --enable [days]
+  days: 14    # Notify if this many days have passed since your last real (non-dry-run) clean

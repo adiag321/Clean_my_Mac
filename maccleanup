@@ -38,6 +38,8 @@ source "${MCU_ROOT}/lib/slim/slim.sh"
 # shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/touchid/touchid.sh"
 # shellcheck source=/dev/null
+source "${MCU_ROOT}/lib/remind/remind.sh"
+# shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/status/status.sh"
 # shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/analyze/analyze.sh"
@@ -72,7 +74,8 @@ show_help() {
     echo -e "  ${CYAN}installer${NC}    Stale installer cleanup (.dmg, .pkg, .iso, .xip)"
     echo -e "  ${CYAN}slim${NC}         Universal binary slimmer (removes Intel slices on Apple Silicon)"
     echo -e "  ${CYAN}touchid${NC}      Configure Touch ID for sudo authentication (enable/disable/status)"
-    echo -e "  ${CYAN}history${NC}      View operation logs (--json or --clear)"
+    echo -e "  ${CYAN}history${NC}      View operation logs (--json, --clear, or --stats for lifetime totals)"
+    echo -e "  ${CYAN}remind${NC}       Nag notification if it's been a while since your last clean (enable/disable/status)"
     echo -e "  ${CYAN}whitelist${NC}    Manage protected paths (list/add/remove/clear)"
     echo -e "  ${CYAN}config${NC}       Manage configuration (show/edit/path/reset)"
     echo -e "  ${CYAN}update${NC}       Check for git updates"
@@ -97,6 +100,8 @@ show_help() {
     echo -e "  maccleanup status --once"
     echo -e "  maccleanup purge --days 30"
     echo -e "  maccleanup whitelist add ~/Library/Caches/com.apple.Safari"
+    echo -e "  maccleanup history --stats"
+    echo -e "  maccleanup remind --enable 7"
     echo ""
     echo -e "${BOLD}CONFIGURATION:${NC}"
     echo -e "  Config file: ~/.config/maccleanup/config.yaml"
@@ -447,6 +452,14 @@ main() {
 
         history)
             oplog_history "${1:-}"
+            ;;
+
+        remind)
+            run_remind "${1:-status}" "${2:-}"
+            ;;
+
+        _remind-check)
+            run_remind_check
             ;;
 
         whitelist)

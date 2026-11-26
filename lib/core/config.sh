@@ -49,6 +49,8 @@ purge:
   min_age_days: 14
 installer:
   min_age_days: 3
+remind:
+  days: 14
 EOF
         fi
         echo -e "${GRAY}Created default config: ${MCU_CONFIG_FILE}${NC}"

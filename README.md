@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/platform-macOS%2012%2B-blue?style=flat-square&logo=apple" alt="macOS" />
   <img src="https://img.shields.io/badge/shell-bash%203.2%2B-green?style=flat-square&logo=gnubash" alt="Bash" />
   <img src="https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square&logo=python" alt="Python" />
-  <img src="https://img.shields.io/badge/tests-49%2F49%20passing-brightgreen?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-53%2F53%20passing-brightgreen?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/license-MIT-purple?style=flat-square" alt="License" />
 </p>
 
@@ -28,6 +28,9 @@ MacCleanUp combines deep cleanup of system/app/browser/dev-tool caches with an i
 - **Deep package-manager + dev-tool cleanup** — npm, pnpm (real store, not just the legacy cache dir), pip, cargo, gradle (caches + wrapper distributions), maven, Homebrew, CocoaPods, Carthage, JetBrains IDE caches, Xcode DerivedData/Previews, Steam, Docker, and more.
 - **Full browser coverage** — Chrome, Safari, Firefox, Arc, Opera, Edge, Brave, and Vivaldi — per-profile GPU/Service Worker/disk caches across every Chromium-family browser, not just Chrome.
 - **Touch ID for sudo** — toggle Touch ID authentication for Terminal `sudo` commands.
+- **Lifetime stats** — `history --stats` tallies total real (non-dry-run) runs, lifetime space freed, and your top-cleaned categories across every run ever logged.
+- **Optional nag reminder** — `remind --enable [days]` installs a `launchd` agent that fires a macOS notification if it's been too long since your last real clean. Off by default.
+- **Size-weighted, biggest-first display** — large items (≥100MB) highlight in bold yellow and tiny ones (<1MB) dim to gray in console output; the interactive accordion sorts categories by size so the biggest win is always at the top.
 - **Zero third-party dependencies** — native macOS bash and Python standard library only.
 
 ---
@@ -135,7 +138,8 @@ Everything is scriptable without the interactive menu:
 | `maccleanup installer` | Find and clean old `.dmg`, `.pkg`, `.iso` files | `maccleanup installer --days 7` |
 | `maccleanup slim` | Remove Intel slices on Apple Silicon Macs | `maccleanup slim --dry-run` |
 | `maccleanup touchid` | Check or toggle Touch ID for sudo authentication | `maccleanup touchid status` |
-| `maccleanup history` | View audit log of past cleanup operations | `maccleanup history --json` |
+| `maccleanup history` | View audit log of past cleanup operations, or lifetime totals | `maccleanup history --stats` |
+| `maccleanup remind` | Nag notification if it's been a while since your last clean | `maccleanup remind --enable 14` |
 | `maccleanup whitelist` | Manage protected paths | `maccleanup whitelist list` |
 | `maccleanup config` | View or edit YAML configuration | `maccleanup config show` |
 | `maccleanup completion` | Generate shell tab-completion script | `maccleanup completion zsh` |
@@ -172,6 +176,7 @@ MacCleanUp is a single executable plus a library of sourced bash modules — no 
   - Configuration: `~/.config/maccleanup/config.yaml`
   - Whitelist: `~/.config/maccleanup/whitelist`
   - Operations log: `~/Library/Logs/maccleanup/operations.log`
+  - Reminder agent (only if enabled): `~/Library/LaunchAgents/com.maccleanup.reminder.plist`
 
 ---
 
@@ -235,7 +240,7 @@ purge:
 bash tests/test_maccleanup.sh
 ```
 
-Runs 49 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), uninstall's JSON listing, log cleanup coverage (sandboxed container logs, `--system` live log truncation), and the Edge/Brave/Vivaldi and bundled-CLI-runtime cleanup locations.
+Runs 53 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), uninstall's JSON listing, log cleanup coverage (sandboxed container logs, `--system` live log truncation), the Edge/Brave/Vivaldi and bundled-CLI-runtime cleanup locations, and lifetime stats/reminder.
 
 ---
 
