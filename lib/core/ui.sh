@@ -28,6 +28,38 @@ ICON_BULLET="·"
 
 CURRENT_CATEGORY="General"
 
+# ── Size-weighted color ───────────────────────────────────────────────────────
+# Parses a human-readable size ("347M", "4.0K", "1.2G") into KB. Free-text
+# sizes ("flushed", "removed", "?") don't match and return empty, which the
+# caller treats as "no color override" — only real sizes get weighted.
+_ui_size_to_kb() {
+    local s="$1" num unit
+    # du -sh left-pads sizes for column alignment ("  0B"), so leading
+    # whitespace is the common case here, not the exception.
+    [[ "$s" =~ ^[[:space:]]*([0-9]+(\.[0-9]+)?)[[:space:]]*([KMGTkmgt]?)[Bb]?[[:space:]]*$ ]] || return 0
+    num="${BASH_REMATCH[1]}"
+    unit="${BASH_REMATCH[3]}"
+    case "$unit" in
+        [Kk]) awk -v n="$num" 'BEGIN{printf "%d", n}' ;;
+        [Mm]) awk -v n="$num" 'BEGIN{printf "%d", n*1024}' ;;
+        [Gg]) awk -v n="$num" 'BEGIN{printf "%d", n*1024*1024}' ;;
+        [Tt]) awk -v n="$num" 'BEGIN{printf "%d", n*1024*1024*1024}' ;;
+        *)    awk -v n="$num" 'BEGIN{printf "%d", n/1024}' ;;  # bytes -> KB
+    esac
+}
+
+# Returns a color prefix for big (>=100MB) or small (<1MB) sizes, empty for
+# mid-range or unparseable sizes so those render exactly as before.
+_ui_size_tier_color() {
+    local kb; kb=$(_ui_size_to_kb "$1")
+    [[ -z "$kb" ]] && return 0
+    if [[ "$kb" -ge 102400 ]]; then
+        printf '%s' "${BOLD}${YELLOW}"
+    elif [[ "$kb" -lt 1024 ]]; then
+        printf '%s' "$GRAY"
+    fi
+}
+
 # ── Section header ────────────────────────────────────────────────────────────
 # Usage: ui_section "Browser Caches"
 ui_section() {
@@ -52,7 +84,12 @@ ui_cleaned() {
         display_name="${label}: ${folder_name}"
     fi
 
-    echo -e "  ${GREEN}${ICON_OK}${NC} ${display_name} ${GRAY}· ${size}${NC}"
+    local tier; tier="$(_ui_size_tier_color "$size")"
+    if [[ -n "$tier" ]]; then
+        echo -e "  ${GREEN}${ICON_OK}${NC} ${tier}${display_name} · ${size}${NC}"
+    else
+        echo -e "  ${GREEN}${ICON_OK}${NC} ${display_name} ${GRAY}· ${size}${NC}"
+    fi
 }
 
 # ── Print a dry-run preview item ──────────────────────────────────────────────
@@ -68,8 +105,11 @@ ui_dry() {
         display_name="${label}: ${folder_name}"
     fi
 
+    local tier; tier="$(_ui_size_tier_color "$size")"
     if [[ "${DEBUG:-false}" == "true" && -n "$path" ]]; then
-        echo -e "  ${CYAN}${ICON_DRY}${NC} ${display_name} ${GRAY}· ${size} · ${path}${NC}"
+        echo -e "  ${CYAN}${ICON_DRY}${NC} ${tier}${display_name} ${GRAY}· ${size} · ${path}${NC}"
+    elif [[ -n "$tier" ]]; then
+        echo -e "  ${CYAN}${ICON_DRY}${NC} ${tier}${display_name} · ${size}${NC}"
     else
         echo -e "  ${CYAN}${ICON_DRY}${NC} ${display_name} ${GRAY}· ${size}${NC}"
     fi

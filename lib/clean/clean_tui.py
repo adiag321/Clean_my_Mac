@@ -99,7 +99,9 @@ def main(stdscr, tsv_file, out_file):
         curses.init_pair(5, curses.COLOR_MAGENTA, -1)  # Hotkeys
     
     cat_dict = parse_items(tsv_file)
-    cat_list = list(cat_dict.values())
+    # Biggest categories first, so the categories worth your attention are
+    # always at the top instead of in whatever order the scan happened to run.
+    cat_list = sorted(cat_dict.values(), key=lambda c: c["total_kb"], reverse=True)
 
     # Start fully collapsed — items are already pre-selected, so the list is
     # scannable by category size/name alone without wading through every item.
