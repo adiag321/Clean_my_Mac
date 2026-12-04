@@ -52,6 +52,21 @@ clean_system_diagnostics() {
     [[ $found -eq 0 ]] && ui_skipped "System diagnostics" "no stale traces found (>7 days)"
 }
 
+# /private/tmp — shared scratch space; macOS clears it on reboot anyway, but
+# only sweep entries idle for a day+ so files an active process still has
+# open (sockets, lock files) aren't yanked out from under it.
+clean_private_tmp() {
+    ui_section "/private/tmp (sudo, stale)"
+
+    local found=0 p
+    while IFS= read -r -d '' p; do
+        safe_remove_path "$p" "/private/tmp: $(basename "$p")"
+        found=1
+    done < <(sudo find /private/tmp -mindepth 1 -maxdepth 1 -mtime +1 -print0 2>/dev/null)
+
+    [[ $found -eq 0 ]] && ui_skipped "/private/tmp" "nothing stale (>1 day)"
+}
+
 clean_system_library_logs() {
     ui_section "System Library Logs (sudo)"
 

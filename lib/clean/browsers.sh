@@ -33,7 +33,12 @@ clean_browsers() {
     safe_clean_dir "$HOME/Library/Application Support/Google/Chrome/Default/optimization_guide_hint_cache_store" "Chrome optimization hint cache"
     safe_clean_dir "$HOME/Library/Application Support/Google/Chrome/extensions_crx_cache"            "Chrome extension installer cache"
     safe_clean_dir "$HOME/Library/Application Support/Google/Chrome/component_crx_cache"             "Chrome component installer cache"
+    safe_clean_dir "$HOME/Library/Application Support/Google/Chrome/GraphiteDawnCache"               "Chrome Dawn/Graphite GPU cache"
     safe_clean_dir "$HOME/Library/Application Support/Google/GoogleUpdater"                          "Google Software Update"
+
+    # Google Keystone update-agent state (ticket store, not chrome-specific) —
+    # redownloads/recreates on the next update check for any Google app.
+    safe_clean_dir "$HOME/Library/Google" "Google Update Agent (Keystone) data"
 
     # Chrome Default profile caches
     safe_clean_dir "$HOME/Library/Application Support/Google/Chrome/Default/GPUCache"
@@ -96,6 +101,8 @@ clean_browsers() {
 
     # ── Microsoft Edge (Chromium) ────────────────────────────────────────────
     safe_clean_dir "$HOME/Library/Caches/Microsoft Edge" "Edge browser cache"
+    safe_clean_dir "$HOME/Library/Application Support/Microsoft Edge/extensions_crx_cache" "Edge extension installer cache"
+    safe_clean_dir "$HOME/Library/Application Support/Microsoft Edge/GraphiteDawnCache"    "Edge Dawn/Graphite GPU cache"
     _clean_chromium_profile_caches "$HOME/Library/Application Support/Microsoft Edge"
 
     # ── Brave (Chromium) ──────────────────────────────────────────────────────

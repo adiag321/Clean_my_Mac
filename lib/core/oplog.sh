@@ -49,27 +49,34 @@ oplog_end() {
     printf '%s\tRUN_END\t~%sMB\t%s items\n' "$ts" "$(( freed_kb / 1024 ))" "$items" >> "$MCU_OPLOG_FILE" 2>/dev/null || true
 }
 
-# ── Lifetime stats across every logged run ────────────────────────────────────
+# ── Shared parser: walks operations.log once, sets MCU_STATS_* globals ───────
 # Dry-run previews still log RUN_START/RUN_END (so you can see what a run
 # would have freed), but they must not count toward "lifetime freed" — only
 # the RUN_END that follows a RUN_START with dry_run=false is real. Individual
 # item lines (cleaned/removed/truncated/...) are always real: safe_clean_dir
 # et al. never call mcu_oplog from their DRY_RUN branch.
-oplog_stats() {
-    if [[ ! -f "$MCU_OPLOG_FILE" ]] || [[ ! -s "$MCU_OPLOG_FILE" ]]; then
-        echo "No operation log found at: $MCU_OPLOG_FILE"
-        return 0
-    fi
+# Usage: _oplog_parse_lifetime [--with-labels]   (returns 1 if no log yet)
+_oplog_parse_lifetime() {
+    local with_labels=false
+    [[ "${1:-}" == "--with-labels" ]] && with_labels=true
 
-    local ts action size path
-    local cur_dry="false" real_runs=0 dry_runs=0 real_freed_kb=0
-    local first_ts="" last_ts=""
-    local label_tmp; label_tmp=$(mktemp)
+    MCU_STATS_REAL_RUNS=0
+    MCU_STATS_DRY_RUNS=0
+    MCU_STATS_FREED_KB=0
+    MCU_STATS_FIRST_TS=""
+    MCU_STATS_LAST_TS=""
+    MCU_STATS_LAST_REAL_TS=""
+    MCU_STATS_LABEL_TMP=""
+
+    [[ -f "$MCU_OPLOG_FILE" ]] && [[ -s "$MCU_OPLOG_FILE" ]] || return 1
+
+    local ts action size path cur_dry="false"
+    $with_labels && MCU_STATS_LABEL_TMP=$(mktemp)
 
     while IFS=$'\t' read -r ts action size path; do
         [[ -z "$ts" ]] && continue
-        [[ -z "$first_ts" ]] && first_ts="$ts"
-        last_ts="$ts"
+        [[ -z "$MCU_STATS_FIRST_TS" ]] && MCU_STATS_FIRST_TS="$ts"
+        MCU_STATS_LAST_TS="$ts"
 
         case "$action" in
             RUN_START)
@@ -80,38 +87,69 @@ oplog_stats() {
                 ;;
             RUN_END)
                 if [[ "$cur_dry" == "false" ]]; then
-                    real_runs=$(( real_runs + 1 ))
+                    MCU_STATS_REAL_RUNS=$(( MCU_STATS_REAL_RUNS + 1 ))
+                    MCU_STATS_LAST_REAL_TS="$ts"
                     local mb="${size#\~}"; mb="${mb%MB}"
-                    [[ "$mb" =~ ^[0-9]+$ ]] && real_freed_kb=$(( real_freed_kb + mb * 1024 ))
+                    [[ "$mb" =~ ^[0-9]+$ ]] && MCU_STATS_FREED_KB=$(( MCU_STATS_FREED_KB + mb * 1024 ))
                 else
-                    dry_runs=$(( dry_runs + 1 ))
+                    MCU_STATS_DRY_RUNS=$(( MCU_STATS_DRY_RUNS + 1 ))
                 fi
                 ;;
             *)
                 # Item-level action — always real; tally by display label.
-                path_label "$path" >> "$label_tmp"
+                $with_labels && path_label "$path" >> "$MCU_STATS_LABEL_TMP"
                 ;;
         esac
     done < "$MCU_OPLOG_FILE"
+    return 0
+}
+
+# ── Lifetime stats across every logged run ────────────────────────────────────
+oplog_stats() {
+    if ! _oplog_parse_lifetime --with-labels; then
+        echo "No operation log found at: $MCU_OPLOG_FILE"
+        return 0
+    fi
 
     echo -e "${BOLD}MacCleanUp — Lifetime Stats${NC}"
     echo ""
-    echo -e "  Real clean runs:   ${real_runs}  ${GRAY}(+ ${dry_runs} dry-run previews, not counted below)${NC}"
-    echo -e "  Lifetime freed:    ~$(( real_freed_kb / 1024 ))MB"
-    if [[ "$real_runs" -gt 0 ]]; then
-        echo -e "  Avg per run:       ~$(( real_freed_kb / 1024 / real_runs ))MB"
+    echo -e "  Real clean runs:   ${MCU_STATS_REAL_RUNS}  ${GRAY}(+ ${MCU_STATS_DRY_RUNS} dry-run previews, not counted below)${NC}"
+    echo -e "  Lifetime freed:    ~$(( MCU_STATS_FREED_KB / 1024 ))MB"
+    if [[ "$MCU_STATS_REAL_RUNS" -gt 0 ]]; then
+        echo -e "  Avg per run:       ~$(( MCU_STATS_FREED_KB / 1024 / MCU_STATS_REAL_RUNS ))MB"
     fi
-    echo -e "  First logged run:  ${first_ts:-?}"
-    echo -e "  Most recent run:   ${last_ts:-?}"
+    echo -e "  First logged run:  ${MCU_STATS_FIRST_TS:-?}"
+    echo -e "  Most recent run:   ${MCU_STATS_LAST_TS:-?}"
 
-    if [[ -s "$label_tmp" ]]; then
+    if [[ -s "$MCU_STATS_LABEL_TMP" ]]; then
         echo ""
         echo -e "${BOLD}Top cleaned categories (by item count):${NC}"
-        sort "$label_tmp" | uniq -c | sort -rn | head -5 | while read -r count label; do
+        sort "$MCU_STATS_LABEL_TMP" | uniq -c | sort -rn | head -5 | while read -r count label; do
             printf "  %4d×  %s\n" "$count" "$label"
         done
     fi
-    rm -f "$label_tmp"
+    rm -f "$MCU_STATS_LABEL_TMP"
+}
+
+# ── One-line "last cleaned / lifetime freed" summary for dashboard banners ───
+# Usage: oplog_quick_summary   (prints nothing if no real run is logged yet)
+oplog_quick_summary() {
+    if ! _oplog_parse_lifetime; then
+        return 0
+    fi
+    [[ -z "$MCU_STATS_LAST_REAL_TS" ]] && return 0
+
+    local last_epoch now_epoch days_ago when
+    last_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%S" "$MCU_STATS_LAST_REAL_TS" "+%s" 2>/dev/null) || return 0
+    now_epoch=$(date "+%s")
+    days_ago=$(( (now_epoch - last_epoch) / 86400 ))
+
+    if   [[ "$days_ago" -le 0 ]]; then when="today"
+    elif [[ "$days_ago" -eq 1 ]]; then when="1 day ago"
+    else                               when="${days_ago} days ago"
+    fi
+
+    echo -e "${GRAY}Last cleaned ${when} · ~$(( MCU_STATS_FREED_KB / 1024 ))MB freed lifetime${NC}"
 }
 
 # ── Print or clear history ──────────────────────────────────────────────────────

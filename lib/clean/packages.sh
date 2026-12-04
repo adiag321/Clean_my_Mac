@@ -79,5 +79,11 @@ clean_package_managers() {
         else
             ui_dry "Homebrew" "?" "brew cleanup --prune=all"
         fi
+
+        # Download cache dir itself — brew cleanup can leave current-version
+        # downloads behind, so sweep whatever's left directly.
+        local brew_cache
+        brew_cache=$(brew --cache 2>/dev/null)
+        [[ -n "$brew_cache" ]] && safe_clean_dir "$brew_cache" "Homebrew download cache"
     fi
 }

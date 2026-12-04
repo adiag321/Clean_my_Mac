@@ -99,9 +99,12 @@ scan_all_candidates() {
     clean_user_essentials
     clean_apple_services
     clean_container_logs
+    clean_container_caches
+    clean_group_container_caches
     clean_ai_ide_apps
     clean_productivity_apps
     clean_microsoft_office
+    clean_microsoft_teams
     clean_messaging_apps
     clean_browsers
     clean_xcode
@@ -133,6 +136,7 @@ scan_all_candidates() {
         clean_system_logs
         clean_system_diagnostics
         clean_system_library_logs
+        clean_private_tmp
     fi
 }
 
@@ -140,6 +144,10 @@ run_clean() {
     local do_system="${DO_SYSTEM:-false}"
     local do_orphans="${DO_ORPHANS:-true}"
     local interactive_mode=false
+
+    # Snapshot disk usage up front so a real run can show a before/after delta.
+    local before_avail before_pct
+    read -r before_avail before_pct < <(ui_disk_snapshot)
 
     # Use interactive dropdown TUI if running interactively in terminal and not auto-yes or dry-run flag
     if [[ -t 0 && -t 1 && "${DRY_RUN:-false}" != "true" && "${AUTO_YES:-0}" -eq 0 ]]; then
@@ -151,6 +159,7 @@ run_clean() {
         tsv_scan=$(mktemp)
         approved_items=$(mktemp)
 
+        oplog_quick_summary
         echo -e "${GRAY}Scanning system, application, and browser caches...${NC}"
         SCAN_COLLECT_FILE="$tsv_scan"
         scan_all_candidates
@@ -163,6 +172,7 @@ run_clean() {
         if [[ $tui_res -eq 0 && -s "$approved_items" ]]; then
             MCU_TOTAL_FREED_KB=0
             MCU_ITEMS_CLEANED=0
+            MCU_ITEMS_SKIPPED=0
             oplog_start "clean"
             ui_banner "Clean Mac" "Cleaning selected items..."
 
@@ -173,14 +183,28 @@ run_clean() {
                     # Guard maccleanup directory
                     [[ "$target_path" == *"/Library/Logs/maccleanup"* ]] && continue
                     rm -rf -- "$target_path" 2>/dev/null || true
+                    if [[ -e "$target_path" ]] || [[ -L "$target_path" ]]; then
+                        ui_skipped "$label" "no permission — grant Full Disk Access to Terminal"
+                        MCU_ITEMS_SKIPPED=$(( MCU_ITEMS_SKIPPED + 1 ))
+                        continue
+                    fi
                     ui_cleaned "$label" "$size_h" "$target_path"
                     mcu_oplog "removed" "$target_path" "$size_h"
                 elif [[ "$mode" == "truncate" ]]; then
-                    sudo truncate -s 0 "$target_path" 2>/dev/null || true
+                    if ! sudo truncate -s 0 "$target_path" 2>/dev/null; then
+                        ui_skipped "$label" "truncate failed — check sudo access"
+                        MCU_ITEMS_SKIPPED=$(( MCU_ITEMS_SKIPPED + 1 ))
+                        continue
+                    fi
                     ui_cleaned "$label" "$size_h" "$target_path"
                     mcu_oplog "truncated" "$target_path" "$size_h"
                 else
                     find "$target_path" -mindepth 1 -not -path "*/maccleanup" -not -path "*/maccleanup/*" -exec rm -rf -- {} + 2>/dev/null || true
+                    if find "$target_path" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
+                        ui_skipped "$label" "no permission — grant Full Disk Access to Terminal"
+                        MCU_ITEMS_SKIPPED=$(( MCU_ITEMS_SKIPPED + 1 ))
+                        continue
+                    fi
                     ui_cleaned "$label" "$size_h" "$target_path"
                     mcu_oplog "cleaned" "$target_path" "$size_h"
                 fi
@@ -190,6 +214,9 @@ run_clean() {
 
             ui_summary_footer "$MCU_TOTAL_FREED_KB" "$MCU_ITEMS_CLEANED" 12
             ui_disk_space
+            local after_avail after_pct
+            read -r after_avail after_pct < <(ui_disk_snapshot)
+            ui_disk_delta "$before_avail" "$before_pct" "$after_avail" "$after_pct"
             oplog_end "$MCU_TOTAL_FREED_KB" "$MCU_ITEMS_CLEANED"
             rm -f "$tsv_scan" "$approved_items"
             return 0
@@ -207,6 +234,7 @@ run_clean() {
 
     ui_banner "Clean Mac" "Deep cache, log, leftover, and package cleanup"
     ui_disk_space
+    oplog_quick_summary
 
     oplog_start "clean"
 
@@ -223,6 +251,11 @@ run_clean() {
 
     ui_summary_footer "$MCU_TOTAL_FREED_KB" "$MCU_ITEMS_CLEANED" 12
     ui_disk_space
+    if [[ "${DRY_RUN:-false}" != "true" ]]; then
+        local after_avail after_pct
+        read -r after_avail after_pct < <(ui_disk_snapshot)
+        ui_disk_delta "$before_avail" "$before_pct" "$after_avail" "$after_pct"
+    fi
 
     oplog_end "$MCU_TOTAL_FREED_KB" "$MCU_ITEMS_CLEANED"
 }

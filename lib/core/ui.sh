@@ -83,6 +83,9 @@ ui_cleaned() {
     if [[ -n "$folder_name" && "$folder_name" != "$label" && "$label" != *"$folder_name"* ]]; then
         display_name="${label}: ${folder_name}"
     fi
+    if [[ -n "$path" ]] && [[ "$(path_risk_tier "$path")" != "SAFE" ]]; then
+        display_name="⚠ ${display_name}"
+    fi
 
     local tier; tier="$(_ui_size_tier_color "$size")"
     if [[ -n "$tier" ]]; then
@@ -103,6 +106,9 @@ ui_dry() {
     local display_name="$label"
     if [[ -n "$folder_name" && "$folder_name" != "$label" && "$label" != *"$folder_name"* ]]; then
         display_name="${label}: ${folder_name}"
+    fi
+    if [[ -n "$path" ]] && [[ "$(path_risk_tier "$path")" != "SAFE" ]]; then
+        display_name="⚠ ${display_name}"
     fi
 
     local tier; tier="$(_ui_size_tier_color "$size")"
@@ -166,4 +172,21 @@ ui_disk_space() {
     total=$(df -h / 2>/dev/null | awk 'NR==2{print $2}')
     pct=$(df -h  / 2>/dev/null | awk 'NR==2{print $5}')
     echo -e "${GRAY}⚙ Free space: ${avail} of ${total} (${pct} used)${NC}"
+}
+
+# ── Disk snapshot for before/after comparison ────────────────────────────────
+# Usage: read -r avail pct < <(ui_disk_snapshot)
+ui_disk_snapshot() {
+    df -h / 2>/dev/null | awk 'NR==2{print $4, $5}'
+}
+
+# ── Before/after delta line — only meaningful after a real (non-dry-run) clean
+# Usage: ui_disk_delta <before_avail> <before_pct> <after_avail> <after_pct>
+ui_disk_delta() {
+    local b_avail="$1" b_pct="$2" a_avail="$3" a_pct="$4"
+    if [[ "$b_pct" == "$a_pct" ]]; then
+        echo -e "${GRAY}Disk usage unchanged: ${a_pct} used${NC}"
+    else
+        echo -e "${GRAY}Disk usage: ${b_pct} → ${GREEN}${a_pct}${NC}${GRAY} used ${ICON_BULLET} ${b_avail} → ${a_avail} free${NC}"
+    fi
 }

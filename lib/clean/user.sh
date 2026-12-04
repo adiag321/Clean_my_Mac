@@ -24,6 +24,10 @@ clean_apple_services() {
     safe_clean_dir "$HOME/Library/Caches/CloudKit"               "iCloud/CloudKit"
     safe_clean_dir "$HOME/Library/Caches/com.apple.finder"       "Finder"
     safe_clean_dir "$HOME/Library/Caches/com.apple.ATS"          "Font Registry Cache"
+    safe_clean_dir "$HOME/Library/Caches/com.apple.QuickLook.thumbnailcache" "QuickLook Thumbnails"
+    safe_clean_dir "$HOME/Library/Caches/com.apple.suggestions"  "Siri/Spotlight Suggestions"
+    safe_clean_dir "$HOME/Library/Caches/com.apple.intelligenceflow.intelligenceflowd" "Apple Intelligence Cache"
+    safe_clean_dir "$HOME/Library/Caches/com.apple.parsecd"      "Siri Parsing Cache"
 
     # Container-sandboxed Apple services
     safe_clean_dir "$HOME/Library/Containers/com.apple.wallpaper.agent/Data/Library/Caches"
@@ -38,6 +42,7 @@ clean_apple_services() {
     safe_clean_dir "$HOME/Library/Containers/com.apple.AMPArtworkAgent/Data/Documents/artwork" "Music/TV/Podcasts Artwork Cache"
     safe_clean_dir "$HOME/Library/Containers/com.apple.AMPArtworkAgent/Data/Library/Caches"
     safe_clean_dir "$HOME/Library/Containers/com.apple.AppleMediaServicesUI.UtilityExtension/Data/tmp"
+    safe_clean_dir "$HOME/Library/Containers/com.apple.ax.MauiTTSSupport.MauiAUSP/Data/Library/Caches" "Accessibility Text-to-Speech cache"
 
     # System preferences cache
     safe_remove_path "$HOME/Library/Group Containers/com.apple.systempreferences.cache/com.apple.systemsettings.usercache" "System Settings cache"
@@ -69,6 +74,41 @@ clean_container_logs() {
         -path "*/Data/Library/Logs" -not -empty -print0 2>/dev/null)
 
     [[ $found -eq 0 ]] && ui_skipped "Sandboxed app container logs" "none found"
+}
+
+clean_container_caches() {
+    ui_section "Sandboxed App Container Caches"
+
+    # Mirrors clean_container_logs: ~/Library/Containers/<bundle-id>/Data/Library/Caches
+    # is a separate cache root per sandboxed app (system extensions, Office, Teams,
+    # third-party sandboxed apps, ...), untouched by the ~/Library/Caches blanket
+    # wipe above. Caches are safe-by-convention — apps must tolerate this directory
+    # being emptied at any time — so one generic sweep covers every sandboxed app
+    # without hand-listing bundle IDs one at a time.
+    local d found=0
+    while IFS= read -r -d '' d; do
+        safe_clean_dir "$d"
+        found=1
+    done < <(find "$HOME/Library/Containers" -mindepth 4 -maxdepth 4 -type d \
+        -path "*/Data/Library/Caches" -not -empty -print0 2>/dev/null)
+
+    [[ $found -eq 0 ]] && ui_skipped "Sandboxed app container caches" "none found"
+}
+
+clean_group_container_caches() {
+    ui_section "Shared Group Container Caches"
+
+    # Same idea as clean_container_caches, but for ~/Library/Group Containers/<group-id>/Library/Caches
+    # — the shared-data root used by app extensions and apps that share data across
+    # a vendor's suite (e.g. Zoom, Office).
+    local d found=0
+    while IFS= read -r -d '' d; do
+        safe_clean_dir "$d"
+        found=1
+    done < <(find "$HOME/Library/Group Containers" -mindepth 3 -maxdepth 3 -type d \
+        -path "*/Library/Caches" -not -empty -print0 2>/dev/null)
+
+    [[ $found -eq 0 ]] && ui_skipped "Shared group container caches" "none found"
 }
 
 clean_trash() {

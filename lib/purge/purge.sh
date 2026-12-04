@@ -3,7 +3,12 @@
 # Source this file; do not execute directly.
 
 run_dev_purge() {
-    local artifact_names=("${MCU_ARTIFACT_NAMES[@]:-node_modules target .build dist __pycache__ .dart_tool .venv venv}")
+    local -a artifact_names
+    if [[ ${#MCU_ARTIFACT_NAMES[@]} -gt 0 ]]; then
+        artifact_names=("${MCU_ARTIFACT_NAMES[@]}")
+    else
+        artifact_names=(node_modules target .build dist __pycache__ .dart_tool .venv venv)
+    fi
     local min_age="${PURGE_MIN_AGE_DAYS:-14}"
 
     ui_banner "Dev Artifact Purge" "Finding stale build artifacts older than ${min_age} days"

@@ -68,8 +68,11 @@ clean_orphaned_app_data() {
             # Skip Apple internal services - they are handled in clean_apple_services
             [[ "$base" == com.apple.* ]] && continue
 
-            # Strip trailing version/component suffixes for matching
-            local bid="${base%%.*[0-9]*}"
+            # Strip a trailing ".<digits>" version suffix for matching, e.g.
+            # "io.gitpod.gitpod_desktop.2024" -> "io.gitpod.gitpod_desktop".
+            # Leaves names with no trailing numeric component untouched.
+            local bid="$base"
+            [[ "$base" =~ ^(.+)\.[0-9][0-9]*$ ]] && bid="${BASH_REMATCH[1]}"
             if ! _is_installed "$base" && ! _is_installed "$bid"; then
                 safe_remove_path "$f" "Orphaned app cache: ${base}"
                 found=1

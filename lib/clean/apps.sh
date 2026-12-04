@@ -14,6 +14,7 @@ clean_ai_ide_apps() {
         "$HOME/Library/Application Support/Claude/GPUCache" \
         "$HOME/Library/Application Support/Claude/DawnGraphiteCache" \
         "$HOME/Library/Application Support/Claude/DawnWebGPUCache" \
+        "$HOME/Library/Application Support/Claude/GraphiteDawnCache" \
     ; do safe_clean_dir "$p"; done
 
     # Claude Desktop's own versioned, redownloadable Claude Code CLI runtime —
@@ -113,9 +114,24 @@ clean_ai_ide_apps() {
         "$HOME/Library/Application Support/ai.opencode.desktop/GPUCache" \
         "$HOME/Library/Application Support/ai.opencode.desktop/DawnGraphiteCache" \
         "$HOME/Library/Application Support/ai.opencode.desktop/DawnWebGPUCache" \
+        "$HOME/Library/Application Support/ai.opencode.desktop/GraphiteDawnCache" \
         "$HOME/Library/Application Support/ai.opencode.desktop/Cache/Cache_Data" \
+        "$HOME/Library/Application Support/ai.opencode.desktop/compile-cache" \
         "$HOME/.local/share/opencode/log" \
     ; do safe_clean_dir "$p"; done
+
+    # opencode's own versioned, redownloadable CLI bundle — same treatment as
+    # Claude Desktop's bundled Claude Code CLI runtime above.
+    if pgrep -xiq "opencode" 2>/dev/null; then
+        ui_warn "opencode is running — bundled CLI skipped"
+    else
+        shopt -s nullglob
+        local p
+        for p in "$HOME/Library/Application Support/ai.opencode.desktop/cli"/*/; do
+            safe_clean_dir "${p%/}" "opencode bundled CLI ($(basename "$p"))"
+        done
+        shopt -u nullglob
+    fi
 
     # AI CLI tools
     safe_clean_dir "$HOME/.gemini/tmp"         "Gemini CLI"
@@ -162,6 +178,7 @@ clean_productivity_apps() {
 
     # Spotify
     safe_clean_dir "$HOME/Library/Containers/com.spotify.client/Data/Library/Caches"
+    safe_clean_dir "$HOME/Library/Application Support/Spotify/PersistentCache" "Spotify offline/streamed audio cache"
 
     # AnyDesk
     safe_clean_dir "$HOME/.anydesk/thumbnails"
@@ -170,6 +187,20 @@ clean_productivity_apps() {
     safe_clean_dir "$HOME/Library/Containers/com.betafish.adblock-mac/Data/Library/Caches"
     safe_clean_dir "$HOME/Library/Containers/com.betafish.adblock-mac.SafariContentBlocker/Data/Library/Caches"
     safe_clean_dir "$HOME/Library/Group Containers/group.com.betafish.adblock-mac/Library/Caches/logs"
+
+    # Dropbox local upload/sync cache
+    safe_clean_dir "$HOME/Dropbox/.dropbox.cache" "Dropbox cache"
+
+    # Figma (Electron app)
+    for p in \
+        "$HOME/Library/Application Support/Figma/Cache" \
+        "$HOME/Library/Application Support/Figma/GPUCache" \
+        "$HOME/Library/Application Support/Figma/DawnGraphiteCache" \
+        "$HOME/Library/Application Support/Figma/DawnWebGPUCache" \
+    ; do safe_clean_dir "$p"; done
+
+    # Postman
+    safe_clean_dir "$HOME/Library/Application Support/Postman/Cache" "Postman cache"
 }
 
 clean_microsoft_office() {
@@ -185,6 +216,33 @@ clean_microsoft_office() {
         "$HOME/Library/Containers/com.microsoft.Word/Data/Library/Caches" \
         "$HOME/Library/Containers/com.microsoft.Word/Data/tmp" \
     ; do safe_clean_dir "$p"; done
+}
+
+clean_microsoft_teams() {
+    ui_section "Microsoft Teams"
+
+    safe_clean_dir "$HOME/Library/Containers/com.microsoft.teams2/Data/Library/Caches" "Microsoft Teams cache"
+
+    local ebwebview="$HOME/Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft/MSTeams/EBWebView"
+    safe_clean_dir "$ebwebview/component_crx_cache" "Microsoft Teams WebView component cache"
+    safe_clean_dir "$ebwebview/GraphiteDawnCache"   "Microsoft Teams WebView GPU cache"
+
+    # WebView2 (EBWebView) per-profile caches, one set per profile directory
+    shopt -s nullglob
+    local p
+    for p in "$ebwebview"/WV2Profile_*/"Service Worker"/CacheStorage; do
+        safe_clean_dir "$p" "Microsoft Teams WebView cache"
+    done
+    for p in "$ebwebview"/WV2Profile_*/GPUCache; do
+        safe_clean_dir "$p" "Microsoft Teams WebView GPU cache"
+    done
+    for p in "$ebwebview"/WV2Profile_*/DawnWebGPUCache; do
+        safe_clean_dir "$p" "Microsoft Teams WebView GPU cache"
+    done
+    for p in "$ebwebview"/WV2Profile_*/DawnGraphiteCache; do
+        safe_clean_dir "$p" "Microsoft Teams WebView GPU cache"
+    done
+    shopt -u nullglob
 }
 
 clean_messaging_apps() {
@@ -205,6 +263,15 @@ clean_messaging_apps() {
 
     # OneDrive
     safe_clean_dir "$HOME/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/FileProviderLogs" "OneDrive logs"
+
+    # Telegram Desktop
+    shopt -s nullglob
+    local p
+    for p in "$HOME/Library/Application Support/Telegram Desktop/tdata/"*"/cache"; do
+        safe_clean_dir "$p" "Telegram Desktop cache"
+    done
+    shopt -u nullglob
+    safe_clean_dir "$HOME/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/Telegram/cache" "Telegram cache"
 }
 
 clean_ghost_apps() {

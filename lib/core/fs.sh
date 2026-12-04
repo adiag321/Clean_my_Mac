@@ -78,6 +78,7 @@ path_label() {
         *com.microsoft.Powerpoint*)                 echo "Microsoft PowerPoint";;
         *com.microsoft.Excel*)                       echo "Microsoft Excel";;
         *com.microsoft.Word*)                        echo "Microsoft Word";;
+        *com.microsoft.teams2*|*MSTeams*)            echo "Microsoft Teams";;
         *WhatsApp*)                                   echo "WhatsApp";;
         *OneDriveStandaloneSuite*)                   echo "OneDrive";;
         *com.spotify.client*)                        echo "Spotify";;
@@ -127,6 +128,20 @@ path_label() {
     esac
 }
 
+# ── Risk tier for a path ──────────────────────────────────────────────────────
+# Almost everything this tool touches is a disposable cache/log (SAFE). The
+# few paths that can hold real, not-guaranteed-recoverable user content are
+# tagged CAUTION so the UI can flag them instead of treating them the same
+# as a GPU shader cache. Keep this list grounded in what the scanners below
+# actually include — not a general "things that could be risky" list.
+path_risk_tier() {
+    case "$1" in
+        *"WhatsApp.shared/Message/Media"*|*"WhatsApp.shared/statusDB"*|*"WhatsApp.shared/stickers"*)
+            echo "CAUTION";;
+        *) echo "SAFE";;
+    esac
+}
+
 # ── Core: empty directory contents ────────────────────────────────────────────
 # Usage: safe_clean_dir <path> [label_override]
 safe_clean_dir() {
@@ -142,8 +157,8 @@ safe_clean_dir() {
     folder_name=$(basename "$p" 2>/dev/null || echo "")
 
     if [[ -n "${SCAN_COLLECT_FILE:-}" ]]; then
-        printf "%s\t%s\t%s\t%s\t%s\t%s\tclean\n" \
-            "${CURRENT_CATEGORY:-General}" "$label" "$folder_name" "$size_h" "$size_kb" "$p" >> "$SCAN_COLLECT_FILE"
+        printf "%s\t%s\t%s\t%s\t%s\t%s\tclean\t%s\n" \
+            "${CURRENT_CATEGORY:-General}" "$label" "$folder_name" "$size_h" "$size_kb" "$p" "$(path_risk_tier "$p")" >> "$SCAN_COLLECT_FILE"
         MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
         MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
         return 0
@@ -183,8 +198,8 @@ safe_remove_path() {
     folder_name=$(basename "$p" 2>/dev/null || echo "")
 
     if [[ -n "${SCAN_COLLECT_FILE:-}" ]]; then
-        printf "%s\t%s\t%s\t%s\t%s\t%s\tremove\n" \
-            "${CURRENT_CATEGORY:-General}" "$label" "$folder_name" "$size_h" "$size_kb" "$p" >> "$SCAN_COLLECT_FILE"
+        printf "%s\t%s\t%s\t%s\t%s\t%s\tremove\t%s\n" \
+            "${CURRENT_CATEGORY:-General}" "$label" "$folder_name" "$size_h" "$size_kb" "$p" "$(path_risk_tier "$p")" >> "$SCAN_COLLECT_FILE"
         MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
         MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
         return 0
@@ -227,8 +242,8 @@ safe_truncate_file() {
     size_h=$(path_size_h   "$p"); size_h=${size_h:-0B}
 
     if [[ -n "${SCAN_COLLECT_FILE:-}" ]]; then
-        printf "%s\t%s\t%s\t%s\t%s\t%s\ttruncate\n" \
-            "${CURRENT_CATEGORY:-General}" "$label" "$(basename "$p")" "$size_h" "$size_kb" "$p" >> "$SCAN_COLLECT_FILE"
+        printf "%s\t%s\t%s\t%s\t%s\t%s\ttruncate\t%s\n" \
+            "${CURRENT_CATEGORY:-General}" "$label" "$(basename "$p")" "$size_h" "$size_kb" "$p" "$(path_risk_tier "$p")" >> "$SCAN_COLLECT_FILE"
         MCU_TOTAL_FREED_KB=$(( MCU_TOTAL_FREED_KB + size_kb ))
         MCU_ITEMS_CLEANED=$(( MCU_ITEMS_CLEANED + 1 ))
         return 0

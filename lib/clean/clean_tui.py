@@ -6,7 +6,54 @@ Supports mouse clicks on category headings, arrow keys, and hotkeys.
 
 import sys
 import os
+import json
 import curses
+
+CONFIG_DIR = os.path.expanduser("~/.config/maccleanup")
+DESELECTED_FILE = os.path.join(CONFIG_DIR, "last_deselected.json")
+TOTALS_FILE = os.path.join(CONFIG_DIR, "last_scan_totals.tsv")
+
+def load_deselected():
+    """Paths explicitly unchecked the last time 'c' (Clean Selected) was confirmed."""
+    try:
+        with open(DESELECTED_FILE, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+def save_deselected(paths):
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        with open(DESELECTED_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(paths), f)
+    except Exception:
+        pass
+
+def load_prior_totals():
+    """Per-category total_kb from the last time the accordion was opened, for
+    a since-last-run delta. Missing/corrupt file just means no prior data."""
+    totals = {}
+    try:
+        with open(TOTALS_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) == 2:
+                    try:
+                        totals[parts[0]] = int(parts[1])
+                    except ValueError:
+                        pass
+    except Exception:
+        pass
+    return totals
+
+def save_current_totals(cat_list):
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        with open(TOTALS_FILE, "w", encoding="utf-8") as f:
+            for c in cat_list:
+                f.write(f"{c['name']}\t{c['total_kb']}\n")
+    except Exception:
+        pass
 
 def parse_items(tsv_file):
     categories = {}
@@ -19,6 +66,7 @@ def parse_items(tsv_file):
             if len(parts) < 7:
                 continue
             cat, label, folder, size_h, size_kb_str, path, mode = parts[:7]
+            tier = parts[7] if len(parts) > 7 else "SAFE"
             try:
                 size_kb = int(size_kb_str)
             except ValueError:
@@ -30,6 +78,7 @@ def parse_items(tsv_file):
                     "expanded": False,
                     "selected": True,
                     "total_kb": 0,
+                    "has_caution": False,
                     "items": []
                 }
 
@@ -37,6 +86,9 @@ def parse_items(tsv_file):
             display = label
             if folder and folder != label and folder not in label:
                 display = f"{label}: {folder}"
+
+            if tier != "SAFE":
+                categories[cat]["has_caution"] = True
 
             categories[cat]["total_kb"] += size_kb
             categories[cat]["items"].append({
@@ -47,8 +99,14 @@ def parse_items(tsv_file):
                 "size_kb": size_kb,
                 "path": path,
                 "mode": mode,
+                "tier": tier,
                 "selected": True
             })
+
+    # Biggest item first within each category, matching the biggest-first
+    # category ordering below.
+    for c in categories.values():
+        c["items"].sort(key=lambda it: it["size_kb"], reverse=True)
 
     return categories
 
@@ -102,6 +160,26 @@ def main(stdscr, tsv_file, out_file):
     # Biggest categories first, so the categories worth your attention are
     # always at the top instead of in whatever order the scan happened to run.
     cat_list = sorted(cat_dict.values(), key=lambda c: c["total_kb"], reverse=True)
+
+    # Re-apply whatever was explicitly unchecked last time 'c' was confirmed —
+    # if you always skip a category, the accordion opens already matching that
+    # instead of making you re-decide every run.
+    deselected = load_deselected()
+    for c in cat_list:
+        for it in c["items"]:
+            if it["path"] in deselected:
+                it["selected"] = False
+        c["selected"] = any(it["selected"] for it in c["items"])
+
+    # Since-last-run delta per category, for a quick "what grew" signal.
+    prior_totals = load_prior_totals()
+    for c in cat_list:
+        if c["name"] in prior_totals:
+            c["is_new"] = False
+            c["delta_kb"] = c["total_kb"] - prior_totals[c["name"]]
+        else:
+            c["is_new"] = True
+            c["delta_kb"] = 0
 
     # Start fully collapsed — items are already pre-selected, so the list is
     # scannable by category size/name alone without wading through every item.
@@ -178,13 +256,25 @@ def main(stdscr, tsv_file, out_file):
                 check = "●" if cat["selected"] else "○"
                 c_size = format_size(cat["total_kb"])
                 count_str = f"({len(cat['items'])} items)"
-                prefix = f" {arrow} [{c_idx+1}] {check} {cat['name']} "
+                badge = " ⚠ CAUTION" if cat["has_caution"] else ""
+                if cat.get("is_new"):
+                    delta_str = " (new)"
+                elif abs(cat.get("delta_kb", 0)) >= 1024:  # only flag changes >= 1MB
+                    sign = "+" if cat["delta_kb"] > 0 else "-"
+                    arrow_d = "▲" if cat["delta_kb"] > 0 else "▼"
+                    delta_str = f" {arrow_d}{sign}{format_size(abs(cat['delta_kb']))}"
+                else:
+                    delta_str = ""
+                prefix = f" {arrow} [{c_idx+1}] {check} {cat['name']}{badge}{delta_str} "
                 suffix = f" {c_size:>9} {count_str:>11} "
 
                 dots_len = max(1, w - len(prefix) - len(suffix) - 1)
                 line_str = prefix + ("·" * dots_len) + suffix
+                row_attr = attr | curses.A_BOLD
+                if cat["has_caution"] and not is_cursor:
+                    row_attr = curses.color_pair(3) | curses.A_BOLD
                 try:
-                    stdscr.addstr(screen_y, 0, line_str[:w-1], attr | curses.A_BOLD)
+                    stdscr.addstr(screen_y, 0, line_str[:w-1], row_attr)
                 except curses.error:
                     pass
 
@@ -194,13 +284,18 @@ def main(stdscr, tsv_file, out_file):
                 tree_char = "└──" if is_last else "├──"
                 check = "●" if item["selected"] else "○"
                 i_size = item["size_h"]
+                caution = item["tier"] != "SAFE"
+                badge = "⚠ " if caution else ""
                 # ONLY folder display name, no path!
-                prefix = f"     {tree_char} {check} {item['display']} "
+                prefix = f"     {tree_char} {check} {badge}{item['display']} "
                 suffix = f" {i_size:>10} "
                 dots_len = max(1, w - len(prefix) - len(suffix) - 1)
                 line_str = prefix + (" " * dots_len) + suffix
+                row_attr = attr
+                if caution and not is_cursor:
+                    row_attr = curses.color_pair(3)
                 try:
-                    stdscr.addstr(screen_y, 0, line_str[:w-1], attr)
+                    stdscr.addstr(screen_y, 0, line_str[:w-1], row_attr)
                 except curses.error:
                     pass
 
@@ -221,6 +316,7 @@ def main(stdscr, tsv_file, out_file):
             return 2  # Cancelled
 
         if key in (ord('q'), ord('Q'), 27):  # 'q' or ESC
+            save_current_totals(cat_list)
             return 2
 
         elif key == curses.KEY_MOUSE:
@@ -331,6 +427,11 @@ def main(stdscr, tsv_file, out_file):
                 with open(out_file, "w", encoding="utf-8") as out:
                     for it in sel_items:
                         out.write(f"{it['path']}\t{it['mode']}\t{it['display']}\t{it['size_h']}\t{it['size_kb']}\n")
+                deselected_now = {
+                    it["path"] for c in cat_list for it in c["items"] if not it["selected"]
+                }
+                save_deselected(deselected_now)
+                save_current_totals(cat_list)
                 return 0  # Confirmed, proceed to delete
 
 if __name__ == "__main__":
