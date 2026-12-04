@@ -280,6 +280,114 @@ else
     fail "maccleanup remind --status" "Expected 'Disabled' by default, got: '$remind_status'"
 fi
 
+# Test 16: Health check runs read-only and reports all four scans
+echo ""
+echo "[Test Group 16] Health Check"
+oplog_before=$(wc -l < ~/Library/Logs/maccleanup/operations.log 2>/dev/null || echo 0)
+healthcheck_out=$(timeout 60 "$BIN" healthcheck </dev/null 2>&1 || echo "")
+if [[ -n "$healthcheck_out" ]]; then
+    pass "maccleanup healthcheck runs without hanging"
+else
+    fail "maccleanup healthcheck" "No output or timed out"
+fi
+
+for section in "Caches/logs/leftovers" "Stale dev artifacts" "Old installers" "Universal binaries"; do
+    if echo "$healthcheck_out" | grep -q "$section"; then
+        pass "healthcheck includes '$section' line"
+    else
+        fail "healthcheck" "Missing '$section' line"
+    fi
+done
+
+oplog_after=$(wc -l < ~/Library/Logs/maccleanup/operations.log 2>/dev/null || echo 0)
+if [[ "$oplog_before" -eq "$oplog_after" ]]; then
+    pass "healthcheck is read-only (oplog unchanged)"
+else
+    fail "healthcheck" "oplog grew from healthcheck — expected read-only"
+fi
+
+# Test 17: Accordion selection persistence + since-last-run delta
+echo ""
+echo "[Test Group 17] Accordion Persistence & Delta"
+mcu_cfg_dir="$HOME/.config/maccleanup"
+desel_bak=$(mktemp); totals_bak=$(mktemp)
+had_desel=false; had_totals=false
+[[ -f "$mcu_cfg_dir/last_deselected.json" ]] && { cp "$mcu_cfg_dir/last_deselected.json" "$desel_bak"; had_desel=true; }
+[[ -f "$mcu_cfg_dir/last_scan_totals.tsv" ]] && { cp "$mcu_cfg_dir/last_scan_totals.tsv" "$totals_bak"; had_totals=true; }
+
+persistence_out=$(python3 -c "
+import sys
+sys.path.insert(0, '$DIR/lib/clean')
+from clean_tui import save_deselected, load_deselected, save_current_totals, load_prior_totals
+
+save_deselected({'/fake/path/a', '/fake/path/b'})
+loaded = load_deselected()
+print('DESELECT_OK' if loaded == {'/fake/path/a', '/fake/path/b'} else 'DESELECT_FAIL')
+
+save_current_totals([{'name': 'TestCat', 'total_kb': 500}])
+totals = load_prior_totals()
+print('TOTALS_OK' if totals.get('TestCat') == 500 else 'TOTALS_FAIL')
+" 2>&1)
+
+if echo "$persistence_out" | grep -q "DESELECT_OK"; then
+    pass "clean_tui.py persists and reloads deselected paths"
+else
+    fail "accordion persistence" "Output: $persistence_out"
+fi
+
+if echo "$persistence_out" | grep -q "TOTALS_OK"; then
+    pass "clean_tui.py persists and reloads category totals for delta"
+else
+    fail "accordion delta" "Output: $persistence_out"
+fi
+
+# Restore whatever was there before (or remove what the test created)
+if $had_desel; then cp "$desel_bak" "$mcu_cfg_dir/last_deselected.json"; else rm -f "$mcu_cfg_dir/last_deselected.json"; fi
+if $had_totals; then cp "$totals_bak" "$mcu_cfg_dir/last_scan_totals.tsv"; else rm -f "$mcu_cfg_dir/last_scan_totals.tsv"; fi
+rm -f "$desel_bak" "$totals_bak"
+
+# Test 18: New cleanup locations (Dawn/Graphite GPU caches, Teams, Keystone, opencode)
+# Checked against source, not scan output, for the same reason as Test Group 14 —
+# these dirs may legitimately not exist on a given machine.
+echo ""
+echo "[Test Group 18] Additional Cleanup Locations"
+
+if grep -q "GraphiteDawnCache" "$DIR/lib/clean/browsers.sh"; then
+    pass "browsers.sh includes Chrome/Edge Dawn/Graphite GPU cache cleanup"
+else
+    fail "browsers.sh" "Missing GraphiteDawnCache cleanup"
+fi
+
+if grep -q "extensions_crx_cache" "$DIR/lib/clean/browsers.sh" && grep -q "Microsoft Edge/extensions_crx_cache" "$DIR/lib/clean/browsers.sh"; then
+    pass "browsers.sh includes Edge extension installer cache cleanup"
+else
+    fail "browsers.sh" "Missing Edge extensions_crx_cache cleanup"
+fi
+
+if grep -q "Library/Google\"" "$DIR/lib/clean/browsers.sh"; then
+    pass "browsers.sh includes Google Keystone update-agent data cleanup"
+else
+    fail "browsers.sh" "Missing ~/Library/Google Keystone cleanup"
+fi
+
+if grep -q "compile-cache" "$DIR/lib/clean/apps.sh" && grep -q "ai.opencode.desktop/GraphiteDawnCache" "$DIR/lib/clean/apps.sh"; then
+    pass "apps.sh includes opencode GraphiteDawnCache and compile-cache cleanup"
+else
+    fail "apps.sh" "Missing opencode GraphiteDawnCache/compile-cache cleanup"
+fi
+
+if grep -q "clean_microsoft_teams" "$DIR/lib/clean/apps.sh" && grep -q "clean_microsoft_teams" "$DIR/lib/clean/clean.sh"; then
+    pass "apps.sh includes Microsoft Teams cleanup, wired into scan_all_candidates"
+else
+    fail "apps.sh" "Missing clean_microsoft_teams function or wiring"
+fi
+
+if grep -q "com.apple.ax.MauiTTSSupport.MauiAUSP" "$DIR/lib/clean/user.sh"; then
+    pass "user.sh includes Accessibility Text-to-Speech cache cleanup"
+else
+    fail "user.sh" "Missing MauiTTSSupport cache cleanup"
+fi
+
 echo ""
 echo "=========================================================="
 echo " Test Summary: ${TESTS_PASSED}/${TESTS_RUN} passed"
