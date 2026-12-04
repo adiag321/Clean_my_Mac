@@ -79,6 +79,16 @@ into one report table: Path | Size | Tier | What it is.
 | `~/Library/Application Support/Notion/Partitions/notion/Service Worker/CacheStorage` | Notion Service Worker cache |
 | `~/Library/Application Support/Notion/Partitions/notion/Service Worker/ScriptCache` | Notion Service Worker script bytecode cache |
 | `~/Library/Application Support/Notion/Partitions/notion/Code Cache` | Notion V8 JS code cache |
+| `~/Library/Application Support/Claude/GraphiteDawnCache` | Claude Desktop's Dawn/Graphite GPU shader cache (newer naming alongside `DawnGraphiteCache`/`DawnWebGPUCache`) |
+| `~/Library/Application Support/Google/Chrome/GraphiteDawnCache` | Chrome's Dawn/Graphite GPU shader cache (newer naming alongside `DawnGraphiteCache`/`DawnWebGPUCache`) |
+| `~/Library/Google` | Google Keystone update-agent ticket store/state, shared by every Google app (not Chrome-specific) — recreated on next update check |
+| `~/Library/Application Support/Microsoft Edge/extensions_crx_cache` | Edge's cache of downloaded `.crx` extension installers — redownloads on next install/update |
+| `~/Library/Application Support/Microsoft Edge/GraphiteDawnCache` | Edge's Dawn/Graphite GPU shader cache |
+| `~/Library/Application Support/ai.opencode.desktop/GraphiteDawnCache` | opencode's Dawn/Graphite GPU shader cache |
+| `~/Library/Application Support/ai.opencode.desktop/compile-cache` | opencode's V8 JS compile cache |
+| `~/Library/Containers/com.microsoft.teams2/Data/Library/Caches` | New Microsoft Teams app cache |
+| `~/Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft/MSTeams/EBWebView/WV2Profile_*/Service Worker/CacheStorage` | New Teams' WebView2 (EBWebView) per-profile Service Worker cache — offline/PWA-style cache, one dir per `WV2Profile_*` |
+| `~/Library/Containers/com.apple.ax.MauiTTSSupport.MauiAUSP/Data/Library/Caches` | Apple Accessibility Text-to-Speech support cache |
 
 ### CAUTION
 
