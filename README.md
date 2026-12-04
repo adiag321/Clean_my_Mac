@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/platform-macOS%2012%2B-blue?style=flat-square&logo=apple" alt="macOS" />
   <img src="https://img.shields.io/badge/shell-bash%203.2%2B-green?style=flat-square&logo=gnubash" alt="Bash" />
   <img src="https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square&logo=python" alt="Python" />
-  <img src="https://img.shields.io/badge/tests-53%2F53%20passing-brightgreen?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-62%2F62%20passing-brightgreen?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/license-MIT-purple?style=flat-square" alt="License" />
 </p>
 
@@ -26,11 +26,16 @@ MacCleanUp combines deep cleanup of system/app/browser/dev-tool caches with an i
 - **Universal binary slimmer** — strip unused Intel `x86_64` slices on Apple Silicon via `lipo` to reclaim gigabytes.
 - **Smart app uninstaller** — discovers bundle IDs, finds leftovers across `~/Library`, keeps personal data by default (`--with-data` to remove it too), and lists installed apps as JSON (`--list`).
 - **Deep package-manager + dev-tool cleanup** — npm, pnpm (real store, not just the legacy cache dir), pip, cargo, gradle (caches + wrapper distributions), maven, Homebrew, CocoaPods, Carthage, JetBrains IDE caches, Xcode DerivedData/Previews, Steam, Docker, and more.
-- **Full browser coverage** — Chrome, Safari, Firefox, Arc, Opera, Edge, Brave, and Vivaldi — per-profile GPU/Service Worker/disk caches across every Chromium-family browser, not just Chrome.
+- **Full browser coverage** — Chrome, Safari, Firefox, Arc, Opera, Edge, Brave, and Vivaldi — per-profile GPU/Service Worker/disk caches, extension-installer caches, and Dawn/Graphite GPU caches across every Chromium-family browser, not just Chrome. Also clears Google's Keystone update-agent data (`~/Library/Google`), shared by every Google app, not just Chrome.
+- **Microsoft Teams cleanup** — new Teams (`com.microsoft.teams2`) cache and its WebView2 (EBWebView) per-profile Service Worker cache storage.
 - **Touch ID for sudo** — toggle Touch ID authentication for Terminal `sudo` commands.
 - **Lifetime stats** — `history --stats` tallies total real (non-dry-run) runs, lifetime space freed, and your top-cleaned categories across every run ever logged.
 - **Optional nag reminder** — `remind --enable [days]` installs a `launchd` agent that fires a macOS notification if it's been too long since your last real clean. Off by default.
 - **Size-weighted, biggest-first display** — large items (≥100MB) highlight in bold yellow and tiny ones (<1MB) dim to gray in console output; the interactive accordion sorts categories by size so the biggest win is always at the top.
+- **Risk-tier badges** — the handful of paths that can hold real, not-guaranteed-recoverable content (e.g. WhatsApp status/stickers) are flagged ⚠ CAUTION in both the accordion and console output, instead of looking identical to a GPU shader cache.
+- **One combined Health Check** — `healthcheck` runs clean + purge + installer + slim scans in a single read-only pass and prints one unified report, instead of four separate `--dry-run` invocations.
+- **Remembers your choices** — the accordion persists whatever you explicitly unchecked last time you confirmed a clean, so it opens pre-matched to how you actually use it instead of fully-checked every single run.
+- **Since-last-run delta** — each category shows how much it's grown (▲) or shrunk (▼) since the last time you opened the accordion, so you can spot what's new without re-reviewing everything.
 - **Zero third-party dependencies** — native macOS bash and Python standard library only.
 
 ---
@@ -128,6 +133,7 @@ Everything is scriptable without the interactive menu:
 
 | Command | Description | Example |
 |---|---|---|
+| `maccleanup healthcheck` | One combined read-only scan: clean + purge + installer + slim | `maccleanup healthcheck` |
 | `maccleanup clean` | Deep cache, log, browser, and package cleanup | `maccleanup clean --dry-run` |
 | `maccleanup uninstall <App>` | Smart app uninstaller with leftover cleanup | `maccleanup uninstall "Slack"` |
 | `maccleanup uninstall --list` | List installed apps as JSON | `maccleanup uninstall --list` |
@@ -177,6 +183,7 @@ MacCleanUp is a single executable plus a library of sourced bash modules — no 
   - Whitelist: `~/.config/maccleanup/whitelist`
   - Operations log: `~/Library/Logs/maccleanup/operations.log`
   - Reminder agent (only if enabled): `~/Library/LaunchAgents/com.maccleanup.reminder.plist`
+  - Accordion state: `~/.config/maccleanup/last_deselected.json`, `~/.config/maccleanup/last_scan_totals.tsv`
 
 ---
 
@@ -240,7 +247,7 @@ purge:
 bash tests/test_maccleanup.sh
 ```
 
-Runs 53 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), uninstall's JSON listing, log cleanup coverage (sandboxed container logs, `--system` live log truncation), the Edge/Brave/Vivaldi and bundled-CLI-runtime cleanup locations, and lifetime stats/reminder.
+Runs 68 automated assertions covering shell syntax across every module, core CLI flags, whitelist management (including the unreadable-file safety halt), config commands, dry-run safety, Touch ID status, shell completion generation, the status monitor (including `--json`), uninstall's JSON listing, log cleanup coverage (sandboxed container logs, `--system` live log truncation), the Edge/Brave/Vivaldi and bundled-CLI-runtime cleanup locations, lifetime stats/reminder, the health check (including that it's verifiably read-only), accordion persistence/delta, and the Dawn/Graphite GPU cache, Microsoft Teams, Google Keystone, and Accessibility TTS cleanup locations.
 
 ---
 
