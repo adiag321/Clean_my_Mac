@@ -40,6 +40,8 @@ source "${MCU_ROOT}/lib/touchid/touchid.sh"
 # shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/remind/remind.sh"
 # shellcheck source=/dev/null
+source "${MCU_ROOT}/lib/healthcheck/healthcheck.sh"
+# shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/status/status.sh"
 # shellcheck source=/dev/null
 source "${MCU_ROOT}/lib/analyze/analyze.sh"
@@ -65,6 +67,7 @@ show_help() {
     echo -e "  maccleanup (runs interactive menu if no arguments provided)"
     echo ""
     echo -e "${BOLD}COMMANDS:${NC}"
+    echo -e "  ${CYAN}healthcheck${NC}  One combined read-only scan: clean + purge + installer + slim in a single report"
     echo -e "  ${CYAN}clean${NC}        Deep cache, log, leftover, and browser cleanup"
     echo -e "  ${CYAN}uninstall${NC}    Smart app uninstaller with bundle ID & leftover detection"
     echo -e "  ${CYAN}optimize${NC}     System maintenance: DNS, icon cache, QuickLook, Launch Services"
@@ -102,6 +105,7 @@ show_help() {
     echo -e "  maccleanup whitelist add ~/Library/Caches/com.apple.Safari"
     echo -e "  maccleanup history --stats"
     echo -e "  maccleanup remind --enable 7"
+    echo -e "  maccleanup healthcheck"
     echo ""
     echo -e "${BOLD}CONFIGURATION:${NC}"
     echo -e "  Config file: ~/.config/maccleanup/config.yaml"
@@ -156,6 +160,7 @@ run_interactive_menu() {
         echo -e "${BOLD}${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
         echo ""
         ui_system_overview
+        oplog_quick_summary
         echo ""
         echo -e "${BOLD}Select an action:${NC}"
         echo -e "  ${CYAN}[1]${NC}  ${BOLD}Clean Mac${NC}           ${GRAY}[c]${NC}  Deep cache, log, browser & leftover cleanup"
@@ -172,9 +177,10 @@ run_interactive_menu() {
         echo -e "  ${CYAN}[12]${NC} ${BOLD}Whitelist Manager${NC}   ${GRAY}[w]${NC}  View & manage protected paths"
         echo -e "  ${CYAN}[13]${NC} ${BOLD}Configuration${NC}       ${GRAY}[k]${NC}  View or edit config.yaml"
         echo -e "  ${CYAN}[14]${NC} ${BOLD}Install to PATH${NC}     ${GRAY}[n]${NC}  Enable running 'maccleanup' anywhere in terminal"
+        echo -e "  ${CYAN}[15]${NC} ${BOLD}Health Check${NC}        ${GRAY}[g]${NC}  One combined scan: clean + purge + installer + slim"
         echo -e "  ${CYAN}[0]${NC}  ${GRAY}Exit [q]${NC}"
         echo ""
-        read -r -p "Enter choice [1-14 or key]: " choice
+        read -r -p "Enter choice [1-15 or key]: " choice
 
         case "$choice" in
             1|c|C)
@@ -230,6 +236,9 @@ run_interactive_menu() {
                 ;;
             14|n|N)
                 run_install_cli
+                ;;
+            15|g|G)
+                run_healthcheck
                 ;;
             0|q|Q)
                 echo "Goodbye!"
@@ -456,6 +465,10 @@ main() {
 
         remind)
             run_remind "${1:-status}" "${2:-}"
+            ;;
+
+        healthcheck)
+            run_healthcheck
             ;;
 
         _remind-check)
