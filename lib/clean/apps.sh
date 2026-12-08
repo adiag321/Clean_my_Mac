@@ -134,8 +134,9 @@ clean_ai_ide_apps() {
     fi
 
     # AI CLI tools
-    safe_clean_dir "$HOME/.gemini/tmp"         "Gemini CLI"
-    safe_clean_dir "$HOME/.codex/cache"        "Codex CLI"
+    safe_clean_dir "$HOME/.gemini/tmp"              "Gemini CLI"
+    safe_clean_dir "$HOME/.gemini/antigravity/cache" "Gemini Antigravity cache"
+    safe_clean_dir "$HOME/.codex/cache"             "Codex CLI"
     safe_clean_dir "$HOME/.copilot/logs"       "GitHub Copilot CLI"
 }
 
